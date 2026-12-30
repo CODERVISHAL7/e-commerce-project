@@ -5,99 +5,149 @@ const express = require("express");
 
 const app = express();
 
-app.use(express.json());
+const { PrismaClient } = require("@prisma/client");
+const prisma = new PrismaClient();
 
-const products = [
-        {
-            id:1,
-            name:"laptop",
-            price:50000
-        },
-        {
-            id: 2,
-            name: "Smartphone",
-            price: 20000
-        },
-         {
-            id: 3,
-            name: "keyboard",
-            price: 20000
-        }
-];
+app.use(express.json());
 
 app.get("/", (req, res) => {
     res.send("Welcome to Vishal's E-Commerce Website!");
 });
 
-app.get("/api/products",(req, res) =>{
-    res.json({
+app.get("/api/products", async (req, res) =>{
+    try{
+        const products = await prisma.product.findMany();
+        
+        res.json({
         success: true,
         totalProduct: products.length,
         data: products
     });
-});
-
-app.get("/api/products/:id",(req, res) =>{
-    const productId = Number(req.params.id);
-    const product = products.find(p => p.id === productId);
-
-    if(!product){
-        return res.status(404).json({
-            message: "Product not found"
+    } catch (error) {
+        res.status(400).json({
+            message: "Error fetching products",
+            error: error.message
         });
     }
-
-    res.json(product);
 });
 
-app.post("/api/products", (req, res) => {
-    const newProduct = {
-        id:products.length+1,
-        name:req.body.name,
-        price:req.body.price
-    };
-
-    products.push(newProduct);
-
-    res.status(200).json({
-        message: "Product created successfully",
-        data:newProduct
-    });
-});
-
-app.put("/api/products/:id",(req, res) => {
-    const productId = Number(req.params.id);
-    const product = products.find(p => p.id === productId);
-
+app.get("/api/products/:id", async (req, res) => {
+    try{
+        const productId = Number(req.params.id);
+        const product = await prisma.product.findUnique({
+            where: {id: productId}
+        })
+    
     if(!product){
         return res.status(404).json({
+            success: false,
             message: "product not found"
         });
     }
 
-    product.name = req.body.name;
-    product.price = req.body.price;
-
     res.json({
+        success: true,
         message: "Product updated successfully",
         data: product
     });
+
+} catch(error){
+    res.status(500).json({
+        success: false,
+        message: " Error fetching product",
+        error: error.message
+    });
+}
 });
 
-app.delete("/api/products/:id", (req, res) => {
-    const productId = Number(req.params.id);
-    const productIndex = products.findIndex(p => p.id === productId);
+app.post("/api/products", async (req, res) => {
+    try{
+        const { name, description, price, stock } = req.body;
 
-    if(productIndex === -1){
-        return res.status(404).json({
-            message: "Product not found"
+        const newProduct = await prisma.product.create({
+            data: {
+                name,
+                description,
+                price: Number(price),
+                stock: Number(stock)
+            }
+        });
+
+        res.status(200).json({
+            success:true,
+            message: "Product created successfully",
+            data:newProduct
+        });
+        
+    } catch(error){
+        res.status(500).json({
+            success: false,
+            message: "Error creating product",
+            error: error.message
         });
     }
+});
 
-    products.splice(productIndex, 1);
-    res.json({
-        message: "product delete successfully"
+app.put("/api/products/:id", async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+    const { name, description, price, stock } = req.body;
+
+    const updatedProduct = await prisma.product.update({
+      where: { id: productId },
+      data: {
+        name,
+        description,
+        price: price !== undefined ? Number(price) : undefined,
+        stock: stock !== undefined ? Number(stock) : undefined
+      }
     });
+
+    res.json({
+      success: true,
+      message: "Product updated successfully",
+      data: updatedProduct
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error updating product",
+      error: error.message
+    });
+  }
+});
+
+
+
+app.delete("/api/products/:id", async (req, res) => {
+  try {
+    const productId = Number(req.params.id);
+
+    const deletedProduct = await prisma.product.delete({
+      where: { id: productId }
+    });
+
+    res.json({
+      success: true,
+      message: "Product deleted successfully",
+      data: deletedProduct
+    });
+
+  } catch (error) {
+    if (error.code === "P2025") {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found"
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      message: "Error deleting product",
+      error: error.message
+    });
+  }
 });
 
 app.listen(PORT, () =>{

@@ -19,7 +19,9 @@
   },
   "homepage": "https://github.com/CODERVISHAL7/e-commerce-project#readme",
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "prisma": "^6.19.3"
   }
 }
